@@ -1,0 +1,12 @@
+# one package per MPI implementation: Open MPI and MPICH on Linux and macOS,
+# Intel MPI on Windows (the Windows MPI with the mpi_f08 module)
+mpi:
+  - openmpi  # [not win]
+  - mpich    # [not win]
+  - impi     # [win]
+
+# Windows: Intel ifx (Intel MPI's mpi_f08 module is ifx's), not the default flang
+fortran_compiler:          # [win]
+  - ifx                    # [win]
+fortran_compiler_version:  # [win]
+  - '2026.3'               # [win]

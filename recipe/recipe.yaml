@@ -1,6 +1,6 @@
 context:
-  version: "3.0.0"
-  build_number: 2
+  version: "4.0.0"
+  build_number: 0
 
 package:
   name: fepx
@@ -8,52 +8,74 @@ package:
 
 source:
   url: https://github.com/neperfepx/FEPX/archive/refs/tags/v${{ version }}.tar.gz
-  sha256: 3a27c78b8b06cb637ffa1294aae79afd08aa6589cb1390e7f4e1cc585441c8d3
+  sha256: 0000000000000000000000000000000000000000000000000000000000000000
 
 build:
   number: ${{ build_number }}
-  # one package per MPI implementation (variant mpi: openmpi or mpich)
+  # one package per MPI implementation (variant mpi: openmpi or mpich; impi,
+  # Intel MPI, on Windows)
   string: ${{ mpi }}_h${{ hash }}_${{ build_number }}
-  skip:
-    - win
 
 requirements:
   build:
+    # gfortran; on Windows ifx (Intel MPI's mpi_f08 module is ifx's)
     - ${{ compiler('fortran') }}
-    # C: for the CMake package file of HDF5 (it looks for the threads library)
+    # C: for the C function of the HDF5 output (src/io/hdf5/hdf5_c_ids.c) and the
+    # HDF5 search; on Windows, Microsoft's compiler and linker
     - ${{ compiler('c') }}
     - ${{ stdlib('c') }}
     - cmake
-    - make
-    # cross-compilation (osx-arm64 from osx-64): Open MPI's Fortran wrapper is a
-    # program, run from the build machine (with OPAL_PREFIX, build.sh)
-    - if: mpi == "openmpi" and build_platform != target_platform
+    - if: win
       then:
-        - ${{ mpi }}
-        - ${{ mpi }}-mpifort
+        - ninja
+      else:
+        - make
   host:
-    - ${{ mpi }}
-    # the MPI Fortran wrapper (mpifort), used by CMake to find MPI
-    - ${{ mpi }}-mpifort
-    # serial HDF5 (FEPX writes the HDF5 file from rank 0 only)
+    # serial HDF5 (FEPX writes the HDF5 file from rank 0 only, through the C
+    # library, which any Fortran compiler can call)
     - hdf5 * nompi_*
+    - if: win
+      then:
+        # Intel MPI (its run-time library, impi_rt, by its run export)
+        - impi-devel
+        # ifx's run-time library (ifx's package does not export it)
+        - intel-fortran-rt
+      else:
+        - ${{ mpi }}
+        # the MPI Fortran wrapper (mpifort), used by CMake to find MPI
+        - ${{ mpi }}-mpifort
   run:
-    - ${{ mpi }}
+    - if: win
+      then:
+        - impi_rt
+        - ${{ pin_compatible('intel-fortran-rt', upper_bound='x') }}
+      else:
+        - ${{ mpi }}
 
 tests:
   - script:
-      - fepx --version
-      - test -f "${PREFIX}/share/man/man1/fepx.1"
-      # Open MPI in a container: no ssh launcher, oversubscription allowed
-      - export OMPI_MCA_plm=isolated OMPI_MCA_rmaps_base_oversubscribe=yes
-      - export OMPI_MCA_btl_vader_single_copy_mechanism=none
-      # an installed tutorial case, with the text output...
-      - cp -r "${PREFIX}/share/doc/fepx/examples/hcp_basal" ascii
-      - cd ascii && mpirun -np 1 fepx && test -d simulation.sim && cd ..
-      # ... and with the HDF5 output
-      - cp -r "${PREFIX}/share/doc/fepx/examples/hcp_basal" hdf5
-      - cd hdf5 && echo "output_format hdf5" >> simulation.cfg && mpirun -np 1 fepx
-      - test -f simulation.sim/simulation.h5 && cd ..
+      - if: win
+        then:
+          - fepx --version
+          - if errorlevel 1 exit 1
+          - if not exist "%LIBRARY_PREFIX%\share\man\man1\fepx.1" exit 1
+          # an installed tutorial case, on 1 process of the local computer,
+          # writes the simulation file
+          - xcopy /e /i /q "%LIBRARY_PREFIX%\share\doc\fepx\examples\simple_simulation" run
+          - cd run
+          - mpiexec -localonly -n 1 fepx simulation.cfg,simulation.msh
+          - if errorlevel 1 exit 1
+          - if not exist simulation.h5 exit 1
+        else:
+          - fepx --version
+          - test -f "${PREFIX}/share/man/man1/fepx.1"
+          # Open MPI in a container: no ssh launcher, oversubscription allowed
+          - export OMPI_MCA_plm=isolated OMPI_MCA_rmaps_base_oversubscribe=yes
+          - export OMPI_MCA_btl_vader_single_copy_mechanism=none
+          # an installed tutorial case writes the simulation file
+          - cp -r "${PREFIX}/share/doc/fepx/examples/simple_simulation" run
+          - cd run && mpirun -np 4 fepx simulation.cfg,simulation.msh
+          - test -f simulation.h5 && cd ..
 
 about:
   homepage: https://fepx.info
