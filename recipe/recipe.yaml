@@ -8,7 +8,7 @@ package:
 
 source:
   url: https://github.com/neperfepx/FEPX/archive/refs/tags/v${{ version }}.tar.gz
-  sha256: 0000000000000000000000000000000000000000000000000000000000000000
+  sha256: a22affd2ccf411d233f0ef94e640c12c4cd9305669a32a782048d24ff17ea1a1
 
 build:
   number: ${{ build_number }}
