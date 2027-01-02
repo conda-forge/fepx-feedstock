@@ -6,22 +6,14 @@
 set -euxo pipefail
 
 # - MPI: the variant's Open MPI or MPICH, through its Fortran wrapper;
-# - HDF5: the serial library (hdf5 nompi), required (FEPX_ENABLE_HDF5=ON), found
-#   through its CMake package file (which needs a C compiler); the test suite is
-#   not built (it needs Python, NumPy and the HDF5 tools);
+# - HDF5: the serial library (hdf5 nompi), which FEPX requires,
+#   called through its C interface and found through its CMake package file
+#   (both need a C compiler); the test suite is not built (it needs Python,
+#   NumPy and the HDF5 tools);
 # - run paths: set by conda itself (FEPX_INSTALL_RPATH=OFF);
 # - the manual page: installed uncompressed (no gzip).
-# Cross-compilation (osx-arm64 from osx-64): Open MPI's Fortran wrapper is a
-# program, so that of the build machine is used, pointed to the target's Open MPI
-# (OPAL_PREFIX); MPICH's wrapper is a script, run from the host prefix.
-mpifort="${PREFIX}/bin/mpifort"
-if [[ "${CONDA_BUILD_CROSS_COMPILATION:-}" == "1" && "${mpi}" == "openmpi" ]]; then
-  export OPAL_PREFIX="${PREFIX}"
-  mpifort="${BUILD_PREFIX}/bin/mpifort"
-fi
 cmake -S src -B build ${CMAKE_ARGS:-} \
-  -DMPI_Fortran_COMPILER="${mpifort}" \
-  -DFEPX_ENABLE_HDF5=ON \
+  -DMPI_Fortran_COMPILER="${PREFIX}/bin/mpifort" \
   -DFEPX_INSTALL_RPATH=OFF \
   -DFEPX_GZIP_PROGRAM=FEPX_GZIP_PROGRAM-NOTFOUND \
   -DBUILD_TESTING=OFF

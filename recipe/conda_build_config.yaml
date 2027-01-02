@@ -1,0 +1,15 @@
+# one package per MPI implementation: Open MPI and MPICH on Linux and macOS,
+# Intel MPI on Windows (the Windows MPI with the mpi_f08 module)
+mpi:
+  - openmpi  # [not win]
+  - mpich    # [not win]
+  - impi     # [win]
+
+# Windows: Intel ifx (Intel MPI's mpi_f08 module is ifx's), not the default flang
+fortran_compiler:          # [win]
+  - ifx                    # [win]
+fortran_compiler_version:  # [win]
+  - '2026.3'               # [win]
+# Intel MPI: conda-forge's pin (2021.16.0) has no Fortran modules (include\mpi, mpi_f08)
+impi_devel:                # [win]
+  - '2021.20.0'            # [win]
